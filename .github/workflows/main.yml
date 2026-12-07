@@ -1,0 +1,70 @@
+
+name: Build Wardiyati Plus APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          echo "Android SDK is ready at $ANDROID_HOME"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Validate project files
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test -f settings.gradle
+          test -f build.gradle
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/assets/index.html
+          test -f app/src/main/res/raw/adhan.mp3
+          test -f app/src/main/res/raw/salawat.mp3
+          test -f app/src/main/java/com/wardiyati/plus/MainActivity.kt
+          test -f app/src/main/java/com/wardiyati/plus/AlarmReceiver.kt
+          test -f app/src/main/java/com/wardiyati/plus/AlarmAudioService.kt
+          test -f app/src/main/java/com/wardiyati/plus/NativeAlarms.kt
+          test "$(sha256sum app/src/main/assets/index.html | cut -d' ' -f1)" = "bead3585a06376681638f51c0de9312e1f9479c8459b2d75753a4d4b54c800d6"
+
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace clean assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WardiyatiPlus-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
